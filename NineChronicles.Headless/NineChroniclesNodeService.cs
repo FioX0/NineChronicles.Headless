@@ -15,6 +15,7 @@ using Libplanet.Headless.Hosting;
 using Libplanet.Net;
 using Libplanet.Store;
 using Libplanet.Store.Trie;
+using Libplanet.Types.Assets;
 using Microsoft.Extensions.Hosting;
 using Nekoyume.Blockchain;
 using Nekoyume.Blockchain.Policy;
@@ -88,7 +89,8 @@ namespace NineChronicles.Headless
             TimeSpan txLifeTime = default,
             int txQuotaPerSigner = 10,
             AccessControlServiceOptions? acsOptions = null,
-            IAgentBlacklist? agentBlacklist = null
+            IAgentBlacklist? agentBlacklist = null,
+            FungibleAssetValue? minGasPrice = null
         )
         {
             MinerPrivateKey = minerPrivateKey;
@@ -112,6 +114,34 @@ namespace NineChronicles.Headless
             if (AgentBlacklist.IsEnabled)
             {
                 stagePolicy = new AgentBlacklistStagePolicy(stagePolicy, AgentBlacklist);
+            }
+
+            // Staging: refuses transactions under the minimum gas price.  Block validation is
+            // Lib9c's MinGasPricePolicy.  A zero minimum turns this staging check off.
+            if (minGasPrice is { Sign: > 0 } price)
+            {
+                stagePolicy = new MinGasPriceStagePolicy(stagePolicy, price);
+                Log.Information(
+                    "[MinGasPriceStagePolicy] Enabled with minimum gas price {MinGasPrice}",
+                    price);
+            }
+            else
+            {
+                Log.Information("[MinGasPriceStagePolicy] Disabled");
+            }
+
+            // Staging: refuses transactions under the minimum gas price.  Block validation is
+            // Lib9c's MinGasPricePolicy.  A zero minimum turns this staging check off.
+            if (minGasPrice is { Sign: > 0 } price)
+            {
+                stagePolicy = new MinGasPriceStagePolicy(stagePolicy, price);
+                Log.Information(
+                    "[MinGasPriceStagePolicy] Enabled with minimum gas price {MinGasPrice}",
+                    price);
+            }
+            else
+            {
+                Log.Information("[MinGasPriceStagePolicy] Disabled");
             }
 
             BlockRenderer = new BlockRenderer();
@@ -232,7 +262,8 @@ namespace NineChronicles.Headless
                 txLifeTime: properties.TxLifeTime,
                 txQuotaPerSigner: properties.TxQuotaPerSigner,
                 acsOptions: properties.AccessControlServiceOptions,
-                agentBlacklist: properties.AgentBlacklist
+                agentBlacklist: properties.AgentBlacklist,
+                minGasPrice: properties.MinGasPrice
             );
             service.ConfigureContext(context);
             var meter = new Meter("NineChronicles");
